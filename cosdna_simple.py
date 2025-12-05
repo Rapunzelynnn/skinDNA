@@ -260,20 +260,42 @@ def main():
     print("="*80)
     print("Paste a cosDNA product URL to extract ingredients\n")
 
-    # Get URL from user
-    url = input("Enter cosDNA product URL: ").strip()
+    # Track processed products
+    processed = []
 
-    if not url:
-        print("❌ No URL provided!")
-        return
+    # Continuous processing loop
+    while True:
+        # Get URL from user
+        if len(processed) == 0:
+            url = input("Enter cosDNA product URL: ").strip()
+        else:
+            url = input("\nEnter next URL (or press Enter to exit): ").strip()
 
-    # Basic URL validation
-    if 'cosdna.com' not in url:
-        print("❌ Please provide a valid cosDNA URL")
-        return
+        # If empty input, exit loop
+        if not url:
+            break
 
-    # Scrape and display
-    result = scrape_cosdna_url(url)
+        # Basic URL validation
+        if 'cosdna.com' not in url:
+            print("❌ Please provide a valid cosDNA URL")
+            continue
+
+        # Scrape and display
+        result = scrape_cosdna_url(url)
+
+        # If successful, save to JSON
+        if result['success'] and result['data']:
+            try:
+                filepath = export_to_json(result['data'])
+                print(f"\n✅ Successfully saved to: {filepath}")
+
+                # Track processed product
+                processed.append({
+                    "product_name": result['data']['product_name'],
+                    "filepath": filepath
+                })
+            except Exception as e:
+                print(f"❌ Error saving to JSON: {e}")
 
 
 if __name__ == "__main__":
