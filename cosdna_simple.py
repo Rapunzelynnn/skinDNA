@@ -6,6 +6,9 @@ Simple cosDNA Scraper - Paste URL, Get Results
 import requests
 from bs4 import BeautifulSoup
 import re
+import json
+import os
+from datetime import datetime
 
 
 def scrape_cosdna_url(url):
@@ -112,6 +115,45 @@ def extract_ingredients(soup):
             })
     
     return ingredients
+
+
+def export_to_json(product_data, output_dir='data'):
+    """
+    Export product data to JSON file
+
+    Args:
+        product_data: Dict containing product_name, url, and ingredients
+        output_dir: Directory to save JSON files (default: 'data')
+
+    Returns:
+        filepath: Path to saved JSON file
+    """
+    # Prepare JSON structure
+    json_data = {
+        "product_name": product_data['product_name'],
+        "url": product_data['url'],
+        "scraped_at": datetime.now().isoformat(),
+        "total_ingredients": len(product_data['ingredients']),
+        "ingredients": [
+            {
+                "position": i + 1,
+                "name": ing['name'],
+                "function": ing['function'],
+                "safety": ing['safety']
+            }
+            for i, ing in enumerate(product_data['ingredients'])
+        ]
+    }
+
+    # Create filename from product name (will be sanitized in later step)
+    filename = f"{product_data['product_name']}.json"
+    filepath = os.path.join(output_dir, filename)
+
+    # Write to JSON file
+    with open(filepath, 'w', encoding='utf-8') as f:
+        json.dump(json_data, f, indent=2, ensure_ascii=False)
+
+    return filepath
 
 
 def print_results(product_name, ingredients):
