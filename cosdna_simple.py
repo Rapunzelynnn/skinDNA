@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""
+Simple cosDNA Scraper - Paste URL, Get Results
+"""
+
+import requests
+from bs4 import BeautifulSoup
+import re
+
+
+def scrape_cosdna_url(url):
+    """
+    Scrape a cosDNA product page and print results to terminal
+    
+    Args:
+        url: Full URL to cosDNA product page
+    """
+    print(f"\n{'='*80}")
+    print(f"Fetching: {url}")
+    print(f"{'='*80}\n")
+    
+    try:
+        # Fetch the page
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        }
+        response = requests.get(url, headers=headers, timeout=10)
+        response.raise_for_status()
+
+        # Parse HTML
+        soup = BeautifulSoup(response.content, 'html.parser')
+        
+        # Extract product name
+        product_name = extract_product_name(soup)
+        
+        # Extract ingredients
+        ingredients = extract_ingredients(soup)
+        
+        # Print results
+        print_results(product_name, ingredients)
+        
+    except requests.RequestException as e:
+        print(f"❌ Error fetching page: {e}")
+    except Exception as e:
+        print(f"❌ Error parsing page: {e}")
+
+
+def extract_product_name(soup):
+    """Extract product name from the page"""
+    # Try to get from title
+    title = soup.find('title')
+    if title:
+        product_name = title.get_text().replace(' ingredients list | CosDNA', '').strip()
+        if product_name:
+            return product_name
+    
+    # Try to get from JSON data in page
+    script_data = soup.find('div', class_='block-prodname')
+    if script_data and 'x-init' in script_data.attrs:
+        init_data = script_data.attrs['x-init']
+        match = re.search(r'brand_name&quot;:&quot;(.+?)&quot;.*?name&quot;:&quot;(.+?)&quot;', init_data)
+        if match:
+            brand = match.group(1)
+            name = match.group(2)
+            return f"{brand} {name}"
+    
+    return "Unknown Product"
+
+
+def extract_ingredients(soup):
+    """Extract ingredients from the page"""
+    ingredients = []
+    
+    # Find the ingredients table
+    table = soup.find('table', class_='w-full')
+    if not table:
+        return ingredients
+    
+    # Find all ingredient rows
+    rows = table.find_all('tr', class_='tr-i')
+    
+    for row in rows:
+        cells = row.find_all('td')
+        
+        if len(cells) >= 5:
+            # Ingredient name (first cell)
+            name_cell = cells[0]
+            ingredient_name = name_cell.find('span', class_='colors')
+            if ingredient_name:
+                name = ingredient_name.get_text(strip=True)
+            else:
+                name = name_cell.get_text(strip=True)
+            
+            # Function (second cell)
+            function_cell = cells[1]
+            function = function_cell.get_text(strip=True).replace('\n', ', ')
+            if not function:
+                function = 'N/A'
+            
+            # Safety rating (fifth cell)
+            safety_cell = cells[4]
+            safety_spans = safety_cell.find_all('span', class_='safety')
+            if safety_spans:
+                safety = '-'.join([s.get_text(strip=True) for s in safety_spans])
+            else:
+                safety = 'N/A'
+            
+            ingredients.append({
+                'name': name,
+                'function': function,
+                'safety': safety
+            })
+    
+    return ingredients
+
+
+def print_results(product_name, ingredients):
+    """Print results to terminal in clean format"""
+    print(f"{'='*80}")
+    print(f"PRODUCT: {product_name}")
+    print(f"{'='*80}")
+    print(f"Total Ingredients: {len(ingredients)}\n")
+    
+    if not ingredients:
+        print("⚠️  No ingredients found!")
+        return
+    
+    # Print table header
+    print(f"{'No.':<5} {'Ingredient':<40} {'Function':<20} {'Safety':<10}")
+    print(f"{'-'*80}")
+    
+    # Print each ingredient
+    for i, ing in enumerate(ingredients, 1):
+        name = ing['name'][:39] if len(ing['name']) > 39 else ing['name']
+        function = ing['function'][:19] if len(ing['function']) > 19 else ing['function']
+        safety = ing['safety']
+        
+        print(f"{i:<5} {name:<40} {function:<20} {safety:<10}")
+    
+    print(f"{'-'*80}\n")
+    
+    # Print simple list
+    print("INGREDIENT LIST (for copying):")
+    print(f"{'='*80}")
+    for i, ing in enumerate(ingredients, 1):
+        print(f"{i}. {ing['name']}")
+    
+    print(f"\n{'='*80}")
+    print("✅ Done!")
+    print(f"{'='*80}\n")
+
+
+def main():
+    """Main function"""
+    print("\n🧴 cosDNA Simple Scraper")
+    print("="*80)
+    print("Paste a cosDNA product URL to extract ingredients\n")
+    
+    # Get URL from user
+    url = input("Enter cosDNA product URL: ").strip()
+    
+    if not url:
+        print("❌ No URL provided!")
+        return
+    
+    # Basic URL validation
+    if 'cosdna.com' not in url:
+        print("❌ Please provide a valid cosDNA URL")
+        return
+    
+    # Scrape and display
+    scrape_cosdna_url(url)
+
+
+if __name__ == "__main__":
+    main()
