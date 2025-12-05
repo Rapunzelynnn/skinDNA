@@ -14,14 +14,17 @@ from datetime import datetime
 def scrape_cosdna_url(url):
     """
     Scrape a cosDNA product page and print results to terminal
-    
+
     Args:
         url: Full URL to cosDNA product page
+
+    Returns:
+        dict: {"success": bool, "data": {...} or None, "error": str or None}
     """
     print(f"\n{'='*80}")
     print(f"Fetching: {url}")
     print(f"{'='*80}\n")
-    
+
     try:
         # Fetch the page
         headers = {
@@ -32,20 +35,41 @@ def scrape_cosdna_url(url):
 
         # Parse HTML
         soup = BeautifulSoup(response.content, 'html.parser')
-        
+
         # Extract product name
         product_name = extract_product_name(soup)
-        
+
         # Extract ingredients
         ingredients = extract_ingredients(soup)
-        
+
         # Print results
         print_results(product_name, ingredients)
-        
+
+        # Return data for export
+        return {
+            "success": True,
+            "data": {
+                "product_name": product_name,
+                "url": url,
+                "ingredients": ingredients
+            },
+            "error": None
+        }
+
     except requests.RequestException as e:
         print(f"❌ Error fetching page: {e}")
+        return {
+            "success": False,
+            "data": None,
+            "error": f"Error fetching page: {e}"
+        }
     except Exception as e:
         print(f"❌ Error parsing page: {e}")
+        return {
+            "success": False,
+            "data": None,
+            "error": f"Error parsing page: {e}"
+        }
 
 
 def extract_product_name(soup):
@@ -235,21 +259,21 @@ def main():
     print("\n🧴 cosDNA Simple Scraper")
     print("="*80)
     print("Paste a cosDNA product URL to extract ingredients\n")
-    
+
     # Get URL from user
     url = input("Enter cosDNA product URL: ").strip()
-    
+
     if not url:
         print("❌ No URL provided!")
         return
-    
+
     # Basic URL validation
     if 'cosdna.com' not in url:
         print("❌ Please provide a valid cosDNA URL")
         return
-    
+
     # Scrape and display
-    scrape_cosdna_url(url)
+    result = scrape_cosdna_url(url)
 
 
 if __name__ == "__main__":
