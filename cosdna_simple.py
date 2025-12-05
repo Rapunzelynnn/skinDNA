@@ -297,6 +297,21 @@ def main():
             except Exception as e:
                 print(f"❌ Error saving to JSON: {e}")
 
+    # Display session summary
+    print("\n" + "="*80)
+    print("SESSION SUMMARY")
+    print("="*80)
+    print(f"Products processed: {len(processed)}\n")
+
+    if processed:
+        print("Saved files:")
+        for i, product in enumerate(processed, 1):
+            print(f"{i}. {product['filepath']}")
+
+        print(f"\nAll files saved in: ./data/")
+
+    print("="*80 + "\n")
+
 
 if __name__ == "__main__":
     main()
