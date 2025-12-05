@@ -117,6 +117,40 @@ def extract_ingredients(soup):
     return ingredients
 
 
+def sanitize_filename(product_name):
+    """
+    Sanitize product name for use as filename
+
+    Args:
+        product_name: Product name string
+
+    Returns:
+        Sanitized filename string
+    """
+    # Handle empty string edge case
+    if not product_name or not product_name.strip():
+        return "unknown_product"
+
+    # Remove invalid filename characters: / \ : * ? " < > |
+    invalid_chars = r'[/\\:*?"<>|]'
+    sanitized = re.sub(invalid_chars, '', product_name)
+
+    # Replace spaces with underscores
+    sanitized = sanitized.replace(' ', '_')
+
+    # Remove any remaining problematic characters (keep alphanumeric, underscore, hyphen, period)
+    sanitized = re.sub(r'[^\w\-.]', '', sanitized)
+
+    # Limit to 100 characters
+    sanitized = sanitized[:100]
+
+    # Handle edge case where sanitization results in empty string
+    if not sanitized:
+        return "unknown_product"
+
+    return sanitized
+
+
 def export_to_json(product_data, output_dir='data'):
     """
     Export product data to JSON file
@@ -145,8 +179,9 @@ def export_to_json(product_data, output_dir='data'):
         ]
     }
 
-    # Create filename from product name (will be sanitized in later step)
-    filename = f"{product_data['product_name']}.json"
+    # Create filename from product name (sanitized)
+    sanitized_name = sanitize_filename(product_data['product_name'])
+    filename = f"{sanitized_name}.json"
     filepath = os.path.join(output_dir, filename)
 
     # Write to JSON file
