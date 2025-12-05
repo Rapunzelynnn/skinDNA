@@ -162,6 +162,9 @@ def export_to_json(product_data, output_dir='data'):
     Returns:
         filepath: Path to saved JSON file
     """
+    # Create output directory if it doesn't exist
+    os.makedirs(output_dir, exist_ok=True)
+
     # Prepare JSON structure
     json_data = {
         "product_name": product_data['product_name'],
