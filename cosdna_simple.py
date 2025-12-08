@@ -9,6 +9,7 @@ import re
 import json
 import os
 from datetime import datetime
+from categorization import detect_category, get_user_category_confirmation
 
 
 def scrape_cosdna_url(url):
@@ -42,8 +43,17 @@ def scrape_cosdna_url(url):
         # Extract ingredients
         ingredients = extract_ingredients(soup)
 
+        # Detect product category
+        category_result = detect_category(product_name, ingredients)
+
+        # Get user confirmation/override for category
+        final_category, final_type = get_user_category_confirmation(
+            category_result['category'],
+            category_result['type']
+        )
+
         # Print results
-        print_results(product_name, ingredients)
+        print_results(product_name, ingredients, final_category)
 
         # Return data for export
         return {
@@ -51,6 +61,8 @@ def scrape_cosdna_url(url):
             "data": {
                 "product_name": product_name,
                 "url": url,
+                "category": final_category,
+                "type": final_type,
                 "ingredients": ingredients
             },
             "error": None
@@ -192,6 +204,8 @@ def export_to_json(product_data, output_dir='data'):
     # Prepare JSON structure
     json_data = {
         "product_name": product_data['product_name'],
+        "category": product_data.get('category', 'unknown'),
+        "type": product_data.get('type', 'unknown'),
         "url": product_data['url'],
         "scraped_at": datetime.now().isoformat(),
         "total_ingredients": len(product_data['ingredients']),
@@ -218,10 +232,12 @@ def export_to_json(product_data, output_dir='data'):
     return filepath
 
 
-def print_results(product_name, ingredients):
+def print_results(product_name, ingredients, category=None):
     """Print results to terminal in clean format"""
     print(f"{'='*80}")
     print(f"PRODUCT: {product_name}")
+    if category:
+        print(f"CATEGORY: {category}")
     print(f"{'='*80}")
     print(f"Total Ingredients: {len(ingredients)}\n")
     
