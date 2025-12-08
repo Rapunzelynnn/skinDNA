@@ -270,6 +270,43 @@ def print_results(product_name, ingredients, category=None):
     print(f"{'='*80}\n")
 
 
+def scrape_multiple_urls(urls):
+    """
+    Scrape multiple cosDNA URLs and save to JSON
+
+    Args:
+        urls: List of cosDNA product URLs
+
+    Returns:
+        list: Results for each URL with success status and filepath
+    """
+    results = []
+
+    for i, url in enumerate(urls, 1):
+        print(f"\n[{i}/{len(urls)}] {url}")
+
+        if 'cosdna.com' not in url:
+            print("❌ Invalid URL - skipping")
+            results.append({"url": url, "success": False, "error": "Not a cosDNA URL"})
+            continue
+
+        result = scrape_cosdna_url(url)
+
+        if result['success'] and result['data']:
+            filepath = export_to_json(result['data'])
+            print(f"✅ Saved: {filepath}")
+            results.append({"url": url, "success": True, "filepath": filepath})
+        else:
+            results.append({"url": url, "success": False, "error": result.get('error')})
+
+    successful = sum(1 for r in results if r['success'])
+    print(f"\n{'='*80}")
+    print(f"Completed: {successful}/{len(urls)} successful")
+    print(f"{'='*80}\n")
+
+    return results
+
+
 def main():
     """Main function"""
     print("\n🧴 cosDNA Simple Scraper")
