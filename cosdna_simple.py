@@ -12,19 +12,22 @@ from datetime import datetime
 from categorization import detect_category, get_user_category_confirmation
 
 
-def scrape_cosdna_url(url):
+def scrape_cosdna_url(url, verbose=True, auto_categorize=True):
     """
     Scrape a cosDNA product page and print results to terminal
 
     Args:
         url: Full URL to cosDNA product page
+        verbose: Whether to print detailed results including ingredients
+        auto_categorize: Whether to auto-categorize without user confirmation
 
     Returns:
         dict: {"success": bool, "data": {...} or None, "error": str or None}
     """
-    print(f"\n{'='*80}")
-    print(f"Fetching: {url}")
-    print(f"{'='*80}\n")
+    if verbose:
+        print(f"\n{'='*80}")
+        print(f"Fetching: {url}")
+        print(f"{'='*80}\n")
 
     try:
         # Fetch the page
@@ -46,14 +49,19 @@ def scrape_cosdna_url(url):
         # Detect product category
         category_result = detect_category(product_name, ingredients)
 
-        # Get user confirmation/override for category
-        final_category, final_type = get_user_category_confirmation(
-            category_result['category'],
-            category_result['type']
-        )
+        # Get user confirmation/override for category (only if not auto)
+        if auto_categorize:
+            final_category = category_result['category']
+            final_type = category_result['type']
+        else:
+            final_category, final_type = get_user_category_confirmation(
+                category_result['category'],
+                category_result['type']
+            )
 
-        # Print results
-        print_results(product_name, ingredients, final_category)
+        # Print results (only in verbose mode)
+        if verbose:
+            print_results(product_name, ingredients, final_category)
 
         # Return data for export
         return {
@@ -69,18 +77,22 @@ def scrape_cosdna_url(url):
         }
 
     except requests.RequestException as e:
-        print(f"❌ Error fetching page: {e}")
+        error_msg = f"Error fetching page: {e}"
+        if verbose:
+            print(f"❌ {error_msg}")
         return {
             "success": False,
             "data": None,
-            "error": f"Error fetching page: {e}"
+            "error": error_msg
         }
     except Exception as e:
-        print(f"❌ Error parsing page: {e}")
+        error_msg = f"Error parsing page: {e}"
+        if verbose:
+            print(f"❌ {error_msg}")
         return {
             "success": False,
             "data": None,
-            "error": f"Error parsing page: {e}"
+            "error": error_msg
         }
 
 
@@ -270,100 +282,208 @@ def print_results(product_name, ingredients, category=None):
     print(f"{'='*80}\n")
 
 
-def scrape_multiple_urls(urls):
+def extract_urls_from_text(text):
     """
-    Scrape multiple cosDNA URLs and save to JSON
+    Intelligently extract cosDNA URLs from any text input
+
+    Handles comma-separated, space-separated, newline-separated,
+    or mixed text with URLs embedded
 
     Args:
-        urls: List of cosDNA product URLs
+        text: String containing URLs (in any format)
 
     Returns:
-        list: Results for each URL with success status and filepath
+        list: Clean list of valid cosDNA URLs
     """
-    results = []
+    # URL pattern to match http/https URLs
+    url_pattern = r'https?://[^\s,\n\r]+'
+
+    # Find all potential URLs
+    potential_urls = re.findall(url_pattern, text)
+
+    # Filter for cosDNA URLs only and clean them
+    cosdna_urls = []
+    for url in potential_urls:
+        # Remove trailing punctuation that might have been captured
+        url = re.sub(r'[,.\)>\]]+$', '', url)
+
+        if 'cosdna.com' in url.lower():
+            cosdna_urls.append(url.strip())
+
+    # Remove duplicates while preserving order
+    seen = set()
+    unique_urls = []
+    for url in cosdna_urls:
+        if url not in seen:
+            seen.add(url)
+            unique_urls.append(url)
+
+    return unique_urls
+
+
+def scrape_multiple_urls(input_text):
+    """
+    Scrape multiple cosDNA URLs from any text input and save to JSON
+
+    Intelligently extracts URLs from comma-separated, space-separated,
+    or mixed text input
+
+    Args:
+        input_text: String or list containing URLs
+                   Can be messy text with URLs embedded
+
+    Returns:
+        dict: Summary with successful, failed, and uncategorized products
+    """
+    # Handle both string and list input
+    if isinstance(input_text, list):
+        urls = input_text
+    else:
+        urls = extract_urls_from_text(input_text)
+
+    if not urls:
+        print("❌ No valid cosDNA URLs found in input")
+        return {"successful": [], "failed": [], "uncategorized": []}
+
+    print(f"\n{'='*80}")
+    print(f"🔄 Processing {len(urls)} URL(s)")
+    print(f"{'='*80}")
+
+    successful = []
+    failed = []
+    uncategorized = []
 
     for i, url in enumerate(urls, 1):
-        print(f"\n[{i}/{len(urls)}] {url}")
+        print(f"\n[{i}/{len(urls)}] {url}", flush=True)
+        print("    Fetching...", end="", flush=True)
 
-        if 'cosdna.com' not in url:
-            print("❌ Invalid URL - skipping")
-            results.append({"url": url, "success": False, "error": "Not a cosDNA URL"})
-            continue
+        try:
+            result = scrape_cosdna_url(url, verbose=False, auto_categorize=True)
 
-        result = scrape_cosdna_url(url)
+            if result['success'] and result['data']:
+                filepath = export_to_json(result['data'])
+                product_name = result['data']['product_name']
+                category = result['data']['category']
 
-        if result['success'] and result['data']:
-            filepath = export_to_json(result['data'])
-            print(f"✅ Saved: {filepath}")
-            results.append({"url": url, "success": True, "filepath": filepath})
-        else:
-            results.append({"url": url, "success": False, "error": result.get('error')})
+                if category == 'unknown':
+                    print(f" ⚠️  {product_name} (uncategorized)", flush=True)
+                    uncategorized.append({
+                        "product_name": product_name,
+                        "url": url,
+                        "filepath": filepath
+                    })
+                else:
+                    print(f" ✅ {product_name} → {category}", flush=True)
+                    successful.append({
+                        "product_name": product_name,
+                        "category": category,
+                        "url": url,
+                        "filepath": filepath
+                    })
+            else:
+                print(f" ❌ Failed: {result.get('error', 'Unknown error')}", flush=True)
+                failed.append({
+                    "url": url,
+                    "error": result.get('error', 'Unknown error')
+                })
+        except Exception as e:
+            print(f" ❌ Exception: {str(e)}", flush=True)
+            failed.append({
+                "url": url,
+                "error": f"Exception: {str(e)}"
+            })
 
-    successful = sum(1 for r in results if r['success'])
+    # Print summary
     print(f"\n{'='*80}")
-    print(f"Completed: {successful}/{len(urls)} successful")
-    print(f"{'='*80}\n")
+    print("BATCH PROCESSING SUMMARY")
+    print(f"{'='*80}")
+    print(f"Total URLs: {len(urls)}")
+    print(f"✅ Successfully fetched & categorized: {len(successful)}")
+    print(f"⚠️  Fetched but uncategorized: {len(uncategorized)}")
+    print(f"❌ Failed to fetch: {len(failed)}")
 
-    return results
+    if successful:
+        print(f"\n✅ SUCCESSFULLY CATEGORIZED ({len(successful)}):")
+        for item in successful:
+            print(f"   • {item['product_name']} [{item['category']}]")
+
+    if uncategorized:
+        print(f"\n⚠️  UNCATEGORIZED PRODUCTS ({len(uncategorized)}):")
+        for item in uncategorized:
+            print(f"   • {item['product_name']}")
+
+    if failed:
+        print(f"\n❌ FAILED TO FETCH ({len(failed)}):")
+        for item in failed:
+            print(f"   • {item['url']}")
+            print(f"     Error: {item['error']}")
+
+    print(f"\n{'='*80}\n")
+
+    return {
+        "successful": successful,
+        "uncategorized": uncategorized,
+        "failed": failed
+    }
 
 
 def main():
     """Main function"""
     print("\n🧴 cosDNA Simple Scraper")
     print("="*80)
-    print("Paste a cosDNA product URL to extract ingredients\n")
 
-    # Track processed products
-    processed = []
-
-    # Continuous processing loop
     while True:
-        # Get URL from user
-        if len(processed) == 0:
-            url = input("Enter cosDNA product URL: ").strip()
-        else:
-            url = input("\nEnter next URL (or press Enter to exit): ").strip()
+        print("\nPaste your URL(s) - any format works!")
+        print("When done: Type >>> and press Enter to start processing")
+        print("-"*80)
 
-        # If empty input, exit loop
-        if not url:
-            break
+        # Read lines until user types '>>>'
+        all_lines = []
 
-        # Basic URL validation
-        if 'cosdna.com' not in url:
-            print("❌ Please provide a valid cosDNA URL")
+        try:
+            while True:
+                try:
+                    line = input()
+
+                    # Check for start signal
+                    if line.strip() == '>>>':
+                        break
+
+                    # Skip empty lines, but keep collecting content
+                    if line.strip():
+                        all_lines.append(line)
+
+                except EOFError:
+                    break
+
+        except KeyboardInterrupt:
+            print("\n\n👋 Goodbye!")
+            return
+
+        if not all_lines:
             continue
 
-        # Scrape and display
-        result = scrape_cosdna_url(url)
+        # Combine all non-empty lines
+        input_text = '\n'.join(all_lines)
 
-        # If successful, save to JSON
-        if result['success'] and result['data']:
-            try:
-                filepath = export_to_json(result['data'])
-                print(f"\n✅ Successfully saved to: {filepath}")
+        # Extract URLs
+        urls = extract_urls_from_text(input_text)
 
-                # Track processed product
-                processed.append({
-                    "product_name": result['data']['product_name'],
-                    "filepath": filepath
-                })
-            except Exception as e:
-                print(f"❌ Error saving to JSON: {e}")
+        if not urls:
+            print("❌ No valid cosDNA URLs found. Please try again.\n")
+            continue
 
-    # Display session summary
-    print("\n" + "="*80)
-    print("SESSION SUMMARY")
-    print("="*80)
-    print(f"Products processed: {len(processed)}\n")
+        # Always use batch mode with auto-categorization
+        if len(urls) == 1:
+            print(f"\n📌 Processing 1 URL...")
+        else:
+            print(f"\n📦 Processing {len(urls)} URLs...")
 
-    if processed:
-        print("Saved files:")
-        for i, product in enumerate(processed, 1):
-            print(f"{i}. {product['filepath']}")
-
-        print(f"\nAll files saved in: ./data/")
-
-    print("="*80 + "\n")
+        try:
+            scrape_multiple_urls(urls)
+        except KeyboardInterrupt:
+            print("\n\n⚠️  Processing interrupted!")
+            print("Returning to input prompt...\n")
 
 
 if __name__ == "__main__":
