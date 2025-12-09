@@ -210,14 +210,19 @@ def export_to_json(product_data, output_dir='data'):
     Returns:
         filepath: Path to saved JSON file
     """
-    # Create output directory if it doesn't exist
-    os.makedirs(output_dir, exist_ok=True)
+    # Get category and type for folder organization
+    prod_type = product_data.get('type', 'unknown')
+    category = product_data.get('category', 'unknown')
+
+    # Create categorized folder path: data/{type}/{category}/
+    categorized_dir = os.path.join(output_dir, prod_type, category)
+    os.makedirs(categorized_dir, exist_ok=True)
 
     # Prepare JSON structure
     json_data = {
         "product_name": product_data['product_name'],
-        "category": product_data.get('category', 'unknown'),
-        "type": product_data.get('type', 'unknown'),
+        "category": category,
+        "type": prod_type,
         "url": product_data['url'],
         "scraped_at": datetime.now().isoformat(),
         "total_ingredients": len(product_data['ingredients']),
@@ -235,7 +240,7 @@ def export_to_json(product_data, output_dir='data'):
     # Create filename from product name (sanitized)
     sanitized_name = sanitize_filename(product_data['product_name'])
     filename = f"{sanitized_name}.json"
-    filepath = os.path.join(output_dir, filename)
+    filepath = os.path.join(categorized_dir, filename)
 
     # Write to JSON file
     with open(filepath, 'w', encoding='utf-8') as f:

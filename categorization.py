@@ -25,7 +25,7 @@ CATEGORY_KEYWORDS = {
         'category': 'facial oil'
     },
     'serum': {
-        'keywords': ['serum', 'essence', 'ampoule', 'treatment'],
+        'keywords': ['serum', 'essence', 'ampoule', 'treatment', 'concentrate'],
         'type': 'skincare',
         'category': 'serum'
     },
@@ -146,6 +146,7 @@ def has_uv_filters(ingredients):
 def detect_oil_type(product_name, ingredients):
     """
     Determine if an oil product is facial oil or hair oil based on ingredients
+    Uses partial matching to handle ingredient name variations (e.g., "Rosehip Fruit Oil" matches "rosehip oil")
 
     Args:
         product_name: Product name string
@@ -156,8 +157,11 @@ def detect_oil_type(product_name, ingredients):
     """
     ingredient_text = ' '.join([ing['name'].lower() for ing in ingredients])
 
-    hair_score = sum(1 for indicator in HAIR_OIL_INDICATORS if indicator in ingredient_text)
-    facial_score = sum(1 for indicator in FACIAL_OIL_INDICATORS if indicator in ingredient_text)
+    # Use partial matching: check if any part of the indicator is in the ingredient text
+    hair_score = sum(1 for indicator in HAIR_OIL_INDICATORS
+                     if any(part in ingredient_text for part in indicator.split()))
+    facial_score = sum(1 for indicator in FACIAL_OIL_INDICATORS
+                       if any(part in ingredient_text for part in indicator.split()))
 
     return 'hair oil' if hair_score > facial_score else 'facial oil'
 
