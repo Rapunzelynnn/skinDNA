@@ -121,47 +121,55 @@ def extract_product_name(soup):
 def extract_ingredients(soup):
     """Extract ingredients from the page"""
     ingredients = []
-    
-    # Find the ingredients table
-    table = soup.find('table', class_='w-full')
-    if not table:
+
+    # Find the ingredients list (NEW STRUCTURE: using ul/li instead of table)
+    ings_list = soup.find('ul', class_='ings-list')
+    if not ings_list:
         return ingredients
-    
-    # Find all ingredient rows
-    rows = table.find_all('tr', class_='tr-i')
-    
-    for row in rows:
-        cells = row.find_all('td')
-        
-        if len(cells) >= 5:
-            # Ingredient name (first cell)
-            name_cell = cells[0]
-            ingredient_name = name_cell.find('span', class_='colors')
-            if ingredient_name:
-                name = ingredient_name.get_text(strip=True)
+
+    # Find all ingredient items (skip the first one as it's the header)
+    items = ings_list.find_all('li')
+
+    for item in items[1:]:  # Skip header row
+        # Find all direct child divs
+        divs = item.find_all('div', recursive=False)
+
+        if len(divs) >= 5:
+            # Div 0: Ingredient name (in span.colors)
+            name_div = divs[0]
+            ingredient_span = name_div.find('span', class_='colors')
+            if ingredient_span:
+                name = ingredient_span.get_text(strip=True)
             else:
-                name = name_cell.get_text(strip=True)
-            
-            # Function (second cell)
-            function_cell = cells[1]
-            function = function_cell.get_text(strip=True).replace('\n', ', ')
+                name = name_div.get_text(strip=True)
+
+            # Div 1: Function/Purpose
+            function_div = divs[1]
+            function = function_div.get_text(strip=True).replace('\n', ', ')
             if not function:
                 function = 'N/A'
-            
-            # Safety rating (fifth cell)
-            safety_cell = cells[4]
-            safety_spans = safety_cell.find_all('span', class_='safety')
-            if safety_spans:
-                safety = '-'.join([s.get_text(strip=True) for s in safety_spans])
-            else:
-                safety = 'N/A'
-            
+
+            # Div 2: Acne rating
+            acne_div = divs[2]
+            acne = acne_div.get_text(strip=True) or 'N/A'
+
+            # Div 3: Irritant rating
+            irritant_div = divs[3]
+            irritant = irritant_div.get_text(strip=True) or 'N/A'
+
+            # Div 4: Safety rating
+            safety_div = divs[4]
+            safety = safety_div.get_text(strip=True) or 'N/A'
+
+            # Combine safety ratings (Acne-Irritant-Safety format)
+            combined_safety = f"{acne}-{irritant}-{safety}"
+
             ingredients.append({
                 'name': name,
                 'function': function,
-                'safety': safety
+                'safety': combined_safety
             })
-    
+
     return ingredients
 
 
