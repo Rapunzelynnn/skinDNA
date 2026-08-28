@@ -4,6 +4,7 @@ Simple cosDNA Scraper - Paste URL, Get Results
 """
 
 import requests
+import cloudscraper
 from bs4 import BeautifulSoup
 import re
 import json
@@ -31,10 +32,8 @@ def scrape_cosdna_url(url, verbose=True, auto_categorize=True):
 
     try:
         # Fetch the page
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-        }
-        response = requests.get(url, headers=headers, timeout=10)
+        scraper = cloudscraper.create_scraper()
+        response = scraper.get(url, timeout=10)
         response.raise_for_status()
 
         # Parse HTML
